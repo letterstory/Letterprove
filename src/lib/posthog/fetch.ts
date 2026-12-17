@@ -12,6 +12,7 @@
  * split happens in the query, so the API never even returns them.
  */
 
+import { safeFetch } from "@/lib/net/ssrf";
 import { normalizeDomain } from "@/lib/vendors/domain";
 
 const TIMEOUT_MS = 30_000;
@@ -25,7 +26,7 @@ type Fetcher = typeof fetch;
 export async function hogql(
 	target: { key: string; apiHost: string; projectId: string },
 	query: string,
-	fetcher: Fetcher = fetch,
+	fetcher: Fetcher = safeFetch as Fetcher,
 ): Promise<QueryResult> {
 	let res: Response;
 	try {
@@ -33,6 +34,8 @@ export async function hogql(
 			method: "POST",
 			headers: { authorization: `Bearer ${target.key}`, "content-type": "application/json" },
 			body: JSON.stringify({ query: { kind: "HogQLQuery", query } }),
+			// The key rides in a header: a redirect must not carry it to another host.
+			redirect: "error",
 			signal: AbortSignal.timeout(TIMEOUT_MS),
 		});
 	} catch (e) {
